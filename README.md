@@ -1,4 +1,4 @@
-# Smart Grid & Utility Meter Telemetry (Case Study #8)
+# Smart Grid & Utility Meter Telemetry
 
 Mock prototype for ECE4307. Client (simulator + dashboard), Server (FastAPI in Docker), Database (PostgreSQL).
 
