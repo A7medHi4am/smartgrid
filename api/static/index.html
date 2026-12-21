@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Grid Dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color: #1b2733; }
+  header { background: #12355b; color: #fff; padding: 16px 24px; }
+  main { padding: 24px; max-width: 900px; margin: auto; }
+  .cards { display: flex; gap: 16px; flex-wrap: wrap; }
+  .card { background: #fff; border-radius: 8px; padding: 16px; flex: 1; min-width: 160px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .card b { display: block; font-size: 28px; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; margin-top: 24px; }
+  th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e3e8ee; }
+  th { background: #e9eef4; }
+  .WATER_LEAK { color: #0b6bcb; font-weight: 600; }
+  .POWER_SURGE { color: #c0392b; font-weight: 600; }
+</style>
+</head>
+<body>
+<header><h1>Smart Grid &amp; Utility Meter Telemetry</h1></header>
+<main>
+  <div class="cards">
+    <div class="card">Readings<b id="readings">-</b></div>
+    <div class="card">Meters<b id="meters">-</b></div>
+    <div class="card">Total kWh<b id="kwh">-</b></div>
+    <div class="card">Total water m³<b id="water">-</b></div>
+  </div>
+  <h2>Latest alerts</h2>
+  <table>
+    <thead><tr><th>Meter</th><th>Type</th><th>Value</th><th>Time</th></tr></thead>
+    <tbody id="alerts"></tbody>
+  </table>
+</main>
+<script>
+async function refresh() {
+  try {
+    const s = await (await fetch('/stats')).json();
+    document.getElementById('readings').textContent = s.readings;
+    document.getElementById('meters').textContent = s.meters;
+    document.getElementById('kwh').textContent = s.total_kwh.toFixed(1);
+    document.getElementById('water').textContent = s.total_water_m3.toFixed(1);
+    const a = await (await fetch('/alerts')).json();
+    const body = document.getElementById('alerts');
+    body.innerHTML = '';
+    for (const x of a) {
+      const tr = document.createElement('tr');
+      for (const text of [x.meter_id, x.kind, x.value.toFixed(2), new Date(x.ts).toLocaleString()]) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      tr.children[1].className = x.kind;
+      body.appendChild(tr);
+    }
+  } catch (e) { console.error(e); }
+}
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

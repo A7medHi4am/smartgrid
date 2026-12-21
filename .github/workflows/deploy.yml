@@ -1,0 +1,51 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  test:
+    # run on every push, and on PR merges only (not on PRs closed without merge)
+    if: github.event_name == 'push' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack
+        run: docker compose up -d --build
+      - name: Wait for API
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 2
+          done
+          docker compose logs; exit 1
+      - name: Smoke test
+        run: python3 tests/smoke_test.py http://localhost:8000
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ${{ secrets.JUMP_HOST }} >> ~/.ssh/known_hosts
+      - name: Deploy to app VM through the jump server
+        run: |
+          rsync -az -e "ssh -J ${{ secrets.DEPLOY_USER }}@${{ secrets.JUMP_HOST }}" \
+            --exclude .git ./ ${{ secrets.DEPLOY_USER }}@${{ secrets.APP_HOST }}:~/smartgrid/
+          ssh -J ${{ secrets.DEPLOY_USER }}@${{ secrets.JUMP_HOST }} \
+            ${{ secrets.DEPLOY_USER }}@${{ secrets.APP_HOST }} \
+            "cd ~/smartgrid && docker compose up -d --build"
+      - name: Post-deploy smoke test
+        run: python3 tests/smoke_test.py http://${{ secrets.APP_PUBLIC_URL }}
