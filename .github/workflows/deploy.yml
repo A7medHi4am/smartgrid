@@ -46,6 +46,11 @@ jobs:
             --exclude .git ./ ${{ secrets.DEPLOY_USER }}@${{ secrets.APP_HOST }}:~/smartgrid/
           ssh -J ${{ secrets.DEPLOY_USER }}@${{ secrets.JUMP_HOST }} \
             ${{ secrets.DEPLOY_USER }}@${{ secrets.APP_HOST }} \
-            "cd ~/smartgrid && docker compose up -d --build"
+            "cd ~/smartgrid && docker compose up -d --build && \
+             for i in $(seq 1 30); do \
+               curl -sf http://localhost:8000/health && exit 0; \
+               sleep 2; \
+             done; \
+             docker compose logs; exit 1"
       - name: Post-deploy smoke test
-        run: python3 tests/smoke_test.py http://${{ secrets.APP_PUBLIC_URL }}
+        run: python3 tests/smoke_test.py "${{ secrets.APP_PUBLIC_URL }}"
