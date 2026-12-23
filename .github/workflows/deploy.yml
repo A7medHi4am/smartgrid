@@ -39,7 +39,7 @@ jobs:
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H ${{ secrets.JUMP_HOST }} >> ~/.ssh/known_hosts
+          printf 'Host *\n  StrictHostKeyChecking accept-new\n' > ~/.ssh/config
       - name: Deploy to app VM through the jump server
         run: |
           rsync -az -e "ssh -J ${{ secrets.DEPLOY_USER }}@${{ secrets.JUMP_HOST }}" \
